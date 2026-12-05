@@ -7,9 +7,9 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen flex flex-col bg-background">
+    <div className="relative min-h-dvh bg-background">
       <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-indigo-500/8 via-indigo-500/3 to-transparent pointer-events-none" />
-      <header className="relative z-10 flex items-center justify-between px-4 sm:px-8 py-4 max-w-6xl w-full mx-auto">
+      <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 sm:px-8 py-4 max-w-6xl w-full mx-auto">
         <div className="flex items-center gap-2.5">
           <Image
             src="/logo.png"
@@ -30,7 +30,7 @@ export default function AuthLayout({
         </div>
         <ThemeToggle />
       </header>
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
+      <main className="relative z-10 min-h-dvh w-full flex items-center justify-center px-4 py-20">
         {children}
       </main>
     </div>
