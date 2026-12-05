@@ -26,22 +26,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   ReceiptUploader,
   type PendingCompressedReceipt,
 } from "@/components/receipt-uploader";
 import { formatINR } from "@/lib/utils";
-import {
-  TRAVEL_MODES,
-  type ClaimDetail,
-  type TravelMode,
-} from "@/types/database";
+import { TRAVEL_MODES, type ClaimDetail } from "@/types/database";
 import { createClaimAction, updateClaimAction } from "@/app/dashboard/actions";
 
 interface ClaimFormProps {
@@ -57,9 +46,16 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
   const [travelDate, setTravelDate] = React.useState(
     initialClaim?.travel_date ?? new Date().toISOString().slice(0, 10)
   );
-  const [travelMode, setTravelMode] = React.useState<TravelMode>(
-    initialClaim?.mode ?? "Bus"
-  );
+  const [selectedModes, setSelectedModes] = React.useState<string[]>(() => {
+    if (!initialClaim?.mode) return [];
+    const parsed = initialClaim.mode
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parsed.filter((m) =>
+      (TRAVEL_MODES as readonly string[]).includes(m)
+    );
+  });
   const [fromLocation, setFromLocation] = React.useState(
     initialClaim?.from_location ?? ""
   );
@@ -94,8 +90,21 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
   const liveTotal =
     (parseFloat(travelFare) || 0) + (parseFloat(otherExpensesAmount) || 0);
 
+  function toggleMode(option: string) {
+    setSelectedModes((prev) =>
+      prev.includes(option)
+        ? prev.filter((item) => item !== option)
+        : TRAVEL_MODES.filter((m) => m === option || prev.includes(m))
+    );
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (selectedModes.length === 0) {
+      toast.error("Please select at least one mode of travel.");
+      return;
+    }
+
     setSubmitting(true);
 
     const claimId =
@@ -144,7 +153,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
         to_location: toLocation,
         distance_km: parseFloat(distanceKm) || 0,
         travel_fare: parseFloat(travelFare) || 0,
-        mode: travelMode,
+        mode: selectedModes.join(", "),
         attachments: finalAttachments,
         other_expenses_amount: parseFloat(otherExpensesAmount) || 0,
         other_expenses_desc: otherExpensesDesc,
@@ -229,24 +238,32 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Mode of Travel *</Label>
-                <Select
-                  value={travelMode}
-                  onValueChange={(val) => setTravelMode(val as TravelMode)}
-                  disabled={submitting}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select mode" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TRAVEL_MODES.map((m) => (
-                      <SelectItem key={m} value={m}>
-                        {m}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Mode of Travel * (Select all that apply)</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                  {TRAVEL_MODES.map((m) => {
+                    const checked = selectedModes.includes(m);
+                    return (
+                      <label
+                        key={m}
+                        className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors cursor-pointer select-none ${
+                          checked
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-input bg-background hover:bg-muted/50"
+                        } ${submitting ? "opacity-50 pointer-events-none" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleMode(m)}
+                          disabled={submitting}
+                          className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
+                        />
+                        <span>{m}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -265,7 +282,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
                 <Label htmlFor="to_location">To Location *</Label>
                 <Input
                   id="to_location"
-                  placeholder="Destination city / site"
+                  placeholder="Destination city / college"
                   value={toLocation}
                   onChange={(e) => setToLocation(e.target.value)}
                   required
@@ -290,7 +307,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
                 <Label htmlFor="co_travellers">Co-Travellers (Optional)</Label>
                 <Input
                   id="co_travellers"
-                  placeholder="Names / CIC Nos. if shared"
+                  placeholder="Names / CIC No. if shared"
                   value={coTravellers}
                   onChange={(e) => setCoTravellers(e.target.value)}
                   disabled={submitting}
@@ -301,7 +318,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
                 <Label htmlFor="purpose">Official Purpose *</Label>
                 <Input
                   id="purpose"
-                  placeholder="Field inspection, client meeting, workshop..."
+                  placeholder="Fest Committee Meeting, Volunteers meeting, Orientation..."
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
                   required
@@ -347,7 +364,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
                   </Label>
                   <Input
                     id="other_expenses_desc"
-                    placeholder="Toll, parking, local transit, DA..."
+                    placeholder="Food expenses, parking, local transit..."
                     value={otherExpensesDesc}
                     onChange={(e) => setOtherExpensesDesc(e.target.value)}
                     disabled={submitting}
@@ -378,7 +395,7 @@ export function ClaimForm({ userId, mode, initialClaim }: ClaimFormProps) {
               <Label htmlFor="remarks">Additional Remarks</Label>
               <Textarea
                 id="remarks"
-                placeholder="Any notes for the verifying officer..."
+                placeholder="Any notes for the financial Convenor..."
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 disabled={submitting}

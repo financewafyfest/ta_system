@@ -1,25 +1,13 @@
 export type UserRole = "user" | "admin";
 
-export type TravelMode =
-  | "Bus"
-  | "Train"
-  | "Auto/Taxi"
-  | "Private Vehicle"
-  | "Flight"
-  | "Other";
+export const TRAVEL_MODES = ["Bike", "Car", "Bus", "Train"] as const;
+
+export type TravelModeOption = (typeof TRAVEL_MODES)[number];
+export type TravelMode = string;
 
 export type VerificationStatus = "pending" | "verified" | "rejected";
 export type PaymentStatus = "unpaid" | "paid";
 export type PaymentMedium = "UPI" | "Bank Transfer" | "Cash" | "Other";
-
-export const TRAVEL_MODES: readonly TravelMode[] = [
-  "Bus",
-  "Train",
-  "Auto/Taxi",
-  "Private Vehicle",
-  "Flight",
-  "Other",
-] as const;
 
 export const PAYMENT_MEDIUMS: readonly PaymentMedium[] = [
   "UPI",

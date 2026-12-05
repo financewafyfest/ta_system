@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS public.ta_applications (
   to_location text NOT NULL,
   distance_km numeric(10,2) NOT NULL DEFAULT 0 CHECK (distance_km >= 0),
   travel_fare numeric(10,2) NOT NULL DEFAULT 0 CHECK (travel_fare >= 0),
-  mode text NOT NULL CHECK (mode IN ('Bus', 'Train', 'Auto/Taxi', 'Private Vehicle', 'Flight', 'Other')),
+  mode text NOT NULL CHECK (length(trim(mode)) > 0),
   attachments text[] NOT NULL DEFAULT '{}',
   other_expenses_amount numeric(10,2) NOT NULL DEFAULT 0 CHECK (other_expenses_amount >= 0),
   other_expenses_desc text,
@@ -61,6 +61,12 @@ ALTER TABLE public.profiles
 
 ALTER TABLE public.ta_applications
   ADD COLUMN IF NOT EXISTS pay_amount numeric(10,2) CHECK (pay_amount IS NULL OR pay_amount >= 0);
+
+ALTER TABLE public.ta_applications
+  DROP CONSTRAINT IF EXISTS ta_applications_mode_check;
+
+ALTER TABLE public.ta_applications
+  ADD CONSTRAINT ta_applications_mode_check CHECK (length(trim(mode)) > 0);
 
 -- ============================================================================
 -- 2. INDEXES (Low-Scan, Index-Only / Fast Pagination)

@@ -43,9 +43,10 @@ export async function createClaimAction(
     !payload.travel_date ||
     !payload.purpose.trim() ||
     !payload.from_location.trim() ||
-    !payload.to_location.trim()
+    !payload.to_location.trim() ||
+    !payload.mode.trim()
   ) {
-    return { error: "Please complete all required journey fields." };
+    return { error: "Please complete all required journey fields and select a mode of travel." };
   }
 
   const { data, error } = await supabase
@@ -95,6 +96,10 @@ export async function updateClaimAction(
   } = await supabase.auth.getUser();
 
   if (!user) return { error: "Session expired. Please sign in again." };
+
+  if (!payload.mode.trim()) {
+    return { error: "Please select at least one mode of travel." };
+  }
 
   const { data: existing, error: fetchError } = await supabase
     .from("ta_applications")
