@@ -1,0 +1,170 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { logServerError } from "@/lib/utils";
+import type {
+  PaymentMedium,
+  PaymentStatus,
+  UserRole,
+  VerificationStatus,
+} from "@/types/database";
+
+export interface AdminActionResult {
+  error?: string;
+  success?: string;
+}
+
+async function requireAdmin() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { supabase, user: null, error: "Session expired." };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profile?.role !== "admin") {
+    return { supabase, user: null, error: "Administrator access required." };
+  }
+
+  return { supabase, user, error: null };
+}
+
+export async function verifyClaimAction(
+  claimId: string,
+  status: VerificationStatus,
+  adminRemark: string
+): Promise<AdminActionResult> {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  if (status === "rejected" && !adminRemark.trim()) {
+    return { error: "Please enter a remark explaining why this claim was rejected." };
+  }
+
+  const { error } = await supabase
+    .from("ta_applications")
+    .update({
+      verification_status: status,
+      admin_remark: adminRemark.trim() || null,
+    })
+    .eq("id", claimId);
+
+  if (error) {
+    logServerError("verifyClaimAction", error);
+    return { error: "Failed to update verification status." };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  return {
+    success:
+      status === "verified"
+        ? "Claim verified and locked."
+        : status === "rejected"
+          ? "Claim rejected with remark."
+          : "Claim reset to pending.",
+  };
+}
+
+export async function updatePaymentAction(
+  claimId: string,
+  paymentStatus: PaymentStatus,
+  paymentMedium: PaymentMedium,
+  transactionRef: string
+): Promise<AdminActionResult> {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  const updatePayload =
+    paymentStatus === "paid"
+      ? {
+          payment_status: "paid" as const,
+          payment_medium: paymentMedium,
+          transaction_ref: transactionRef.trim() || null,
+        }
+      : {
+          payment_status: "unpaid" as const,
+          payment_medium: null,
+          transaction_ref: null,
+        };
+
+  const { error } = await supabase
+    .from("ta_applications")
+    .update(updatePayload)
+    .eq("id", claimId);
+
+  if (error) {
+    logServerError("updatePaymentAction", error);
+    return {
+      error: error.message.includes("Only verified claims")
+        ? "Verify the claim before marking it as paid."
+        : "Failed to update payment status.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  return {
+    success:
+      paymentStatus === "paid"
+        ? "Claim marked as Paid."
+        : "Payment status reverted to Unpaid.",
+  };
+}
+
+export async function toggleUserApprovalAction(
+  targetUserId: string,
+  isApproved: boolean
+): Promise<AdminActionResult> {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ is_approved: isApproved })
+    .eq("id", targetUserId);
+
+  if (error) {
+    logServerError("toggleUserApprovalAction", error);
+    return { error: "Failed to update user approval." };
+  }
+
+  revalidatePath("/admin/users");
+  return {
+    success: isApproved ? "User approved." : "User approval revoked.",
+  };
+}
+
+export async function updateUserRoleAction(
+  targetUserId: string,
+  role: UserRole
+): Promise<AdminActionResult> {
+  const { supabase, user, error: authError } = await requireAdmin();
+  if (authError || !user) return { error: authError ?? "Unauthorized." };
+
+  if (targetUserId === user.id && role !== "admin") {
+    return { error: "You cannot remove your own admin role." };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ role })
+    .eq("id", targetUserId);
+
+  if (error) {
+    logServerError("updateUserRoleAction", error);
+    return { error: "Failed to update user role." };
+  }
+
+  revalidatePath("/admin/users");
+  return { success: `User role updated to ${role}.` };
+}
