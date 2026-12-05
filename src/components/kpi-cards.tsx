@@ -15,28 +15,32 @@ export function KpiCards({ kpis }: { kpis: KpiSummary }) {
       value: formatINR(kpis.total_claimed),
       sub: `${kpis.total_count} claim${kpis.total_count === 1 ? "" : "s"}`,
       icon: Wallet,
-      accent: "text-indigo-600 dark:text-indigo-400 bg-indigo-500/10",
+      accent: "text-[#4536d3] bg-[#4536d3]/10 dark:text-[#8d82f5] dark:bg-[#5548d3]/15",
+      cardBorder: "border-t-2 border-t-[#4536d3]",
     },
     {
       label: "Pending Verification",
       value: formatINR(kpis.pending_verification),
       sub: `${kpis.pending_count} awaiting review`,
       icon: Clock,
-      accent: "text-amber-600 dark:text-amber-400 bg-amber-500/10",
+      accent: "text-[#8a5600] bg-[#fec038]/25 dark:text-[#fec038] dark:bg-[#fec038]/15",
+      cardBorder: "border-t-2 border-t-[#fec038]",
     },
     {
       label: "Verified Unpaid",
       value: formatINR(kpis.verified_unpaid),
       sub: `${kpis.verified_unpaid_count} ready for payout`,
       icon: CheckCircle2,
-      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
+      accent: "text-[#c42429] bg-[#ff5f63]/15 dark:text-[#ff7b7e] dark:bg-[#ff5f63]/15",
+      cardBorder: "border-t-2 border-t-[#ff5f63]",
     },
     {
       label: "Total Paid",
       value: formatINR(kpis.total_paid),
       sub: `${kpis.paid_count} settled`,
       icon: IndianRupee,
-      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
+      accent: "text-[#5548d3] bg-[#5548d3]/10 dark:text-[#9c93f8] dark:bg-[#5548d3]/15",
+      cardBorder: "border-t-2 border-t-[#5548d3]",
     },
   ];
 
@@ -45,7 +49,7 @@ export function KpiCards({ kpis }: { kpis: KpiSummary }) {
       {items.map((item) => {
         const Icon = item.icon;
         return (
-          <Card key={item.label} className="overflow-hidden">
+          <Card key={item.label} className={`overflow-hidden ${item.cardBorder}`}>
             <CardContent className="p-3.5 sm:p-4 flex items-start justify-between gap-2 sm:gap-3">
               <div className="space-y-1 min-w-0">
                 <p className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">

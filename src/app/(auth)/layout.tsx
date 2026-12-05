@@ -8,7 +8,7 @@ export default function AuthLayout({
 }) {
   return (
     <div className="relative min-h-dvh bg-background">
-      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-indigo-500/8 via-indigo-500/3 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-80 bg-gradient-to-br from-[#4536d3]/10 via-[#fec038]/10 to-[#ff5f63]/8 pointer-events-none" />
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 sm:px-8 py-4 max-w-6xl w-full mx-auto">
         <div className="flex items-center gap-2.5">
           <Image

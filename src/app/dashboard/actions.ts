@@ -75,10 +75,20 @@ export async function createClaimAction(
 
   if (error) {
     logServerError("createClaimAction", error);
+    if (error.message.includes("row-level security")) {
+      return {
+        error:
+          "Your account must be approved by an administrator before submitting claims.",
+      };
+    }
+    if (error.code === "23514" && error.message.includes("ta_applications_mode_check")) {
+      return {
+        error:
+          "Database mode constraint is outdated (23514). Run the updated supabase/schema.sql (ALTER TABLE ta_applications_mode_check) in Supabase SQL Editor.",
+      };
+    }
     return {
-      error: error.message.includes("row-level security")
-        ? "Your account must be approved by an administrator before submitting claims."
-        : "Failed to submit TA claim. Please check your inputs.",
+      error: `Failed to submit TA claim (${error.code ?? "ERR"}): ${error.message}`,
     };
   }
 
@@ -141,7 +151,18 @@ export async function updateClaimAction(
 
   if (updateError) {
     logServerError("updateClaimAction", updateError);
-    return { error: "Failed to update TA claim." };
+    if (
+      updateError.code === "23514" &&
+      updateError.message.includes("ta_applications_mode_check")
+    ) {
+      return {
+        error:
+          "Database mode constraint is outdated (23514). Run the updated supabase/schema.sql in Supabase SQL Editor.",
+      };
+    }
+    return {
+      error: `Failed to update TA claim (${updateError.code ?? "ERR"}): ${updateError.message}`,
+    };
   }
 
   // Clean up removed receipt files from Storage

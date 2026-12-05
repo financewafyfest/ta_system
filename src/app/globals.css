@@ -3,25 +3,28 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8fafc;
+  --background: #fafafa;
   --foreground: #09090b;
   --card: #ffffff;
   --card-foreground: #09090b;
   --popover: #ffffff;
   --popover-foreground: #09090b;
-  --primary: #4f46e5;
+  --primary: #4536d3;
+  --primary-hover: #5548d3;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #eef2ff;
-  --accent-foreground: #3730a3;
-  --destructive: #e11d48;
+  --secondary: #f4f4f6;
+  --secondary-foreground: #09090b;
+  --muted: #f4f4f6;
+  --muted-foreground: #52525b;
+  --accent: #efedfc;
+  --accent-foreground: #4536d3;
+  --destructive: #ff5f63;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #4f46e5;
+  --warning: #fec038;
+  --warning-foreground: #09090b;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #5548d3;
   --radius: 0.625rem;
 }
 
@@ -32,7 +35,8 @@
   --card-foreground: #fafafa;
   --popover: #111115;
   --popover-foreground: #fafafa;
-  --primary: #6366f1;
+  --primary: #5548d3;
+  --primary-hover: #675be0;
   --primary-foreground: #ffffff;
   --secondary: #18181b;
   --secondary-foreground: #fafafa;
@@ -40,11 +44,13 @@
   --muted-foreground: #a1a1aa;
   --accent: #1e1b4b;
   --accent-foreground: #c7d2fe;
-  --destructive: #f43f5e;
+  --destructive: #ff5f63;
   --destructive-foreground: #ffffff;
+  --warning: #fec038;
+  --warning-foreground: #09090b;
   --border: #27272a;
   --input: #27272a;
-  --ring: #6366f1;
+  --ring: #5548d3;
 }
 
 @theme inline {
@@ -55,6 +61,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -64,6 +71,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -81,5 +90,15 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(69, 54, 211, 0.06) 0px, transparent 48%),
+      radial-gradient(at 100% 0%, rgba(254, 192, 56, 0.1) 0px, transparent 42%),
+      radial-gradient(at 100% 100%, rgba(255, 95, 99, 0.05) 0px, transparent 45%);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(at 0% 0%, rgba(85, 72, 211, 0.12) 0px, transparent 45%),
+      radial-gradient(at 100% 0%, rgba(254, 192, 56, 0.05) 0px, transparent 40%);
   }
 }

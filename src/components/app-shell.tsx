@@ -52,7 +52,7 @@ export function AppShell({ children, user, mode }: AppShellProps) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-border bg-white/90 dark:bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 gap-4">
           <div className="flex items-center gap-6">
             <Link
