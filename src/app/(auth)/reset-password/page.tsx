@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { updatePasswordAction } from "../actions";
 
@@ -53,22 +53,22 @@ export default function ResetPasswordPage() {
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="password">New Password</Label>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               minLength={6}
+              autoComplete="new-password"
               required
               disabled={pending}
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="confirm_password">Confirm Password</Label>
-            <Input
+            <PasswordInput
               id="confirm_password"
               name="confirm_password"
-              type="password"
               minLength={6}
+              autoComplete="new-password"
               required
               disabled={pending}
             />

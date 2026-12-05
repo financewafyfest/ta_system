@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import {
   loginWithCicAction,
@@ -92,7 +93,7 @@ export default function LoginPage() {
           Welcome back
         </CardTitle>
         <CardDescription>
-          Sign in with your assigned CIC No. and password to manage TA claims.
+          Sign in with your registered CIC No. and password to manage TA claims.
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
@@ -152,10 +153,9 @@ export default function LoginPage() {
                 Forgot password?
               </Link>
             </div>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               placeholder="••••••••"
               autoComplete="current-password"
               required
@@ -179,12 +179,12 @@ export default function LoginPage() {
             )}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            New staff member?{" "}
+            New member?{" "}
             <Link
               href="/register"
               className="font-medium text-primary hover:underline"
             >
-              Register your CIC account
+              Register your account 
             </Link>
           </p>
         </CardFooter>

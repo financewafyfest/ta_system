@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { registerAction } from "../actions";
 
@@ -32,6 +33,15 @@ export default function RegisterPage() {
 
     try {
       const formData = new FormData(event.currentTarget);
+      const pwd = String(formData.get("password") ?? "");
+      const confirmPwd = String(formData.get("confirm_password") ?? "");
+      if (pwd !== confirmPwd) {
+        const msg = "Passwords do not match.";
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
       const result = await registerAction(formData);
       if (result.error) {
         setErrorMsg(result.error);
@@ -158,13 +168,24 @@ export default function RegisterPage() {
               Used by finance admins to generate direct UPI payout QR codes.
             </p>
           </div>
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
             <Label htmlFor="password">Password *</Label>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               placeholder="Minimum 6 characters"
+              minLength={6}
+              autoComplete="new-password"
+              required
+              disabled={pending}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirm_password">Confirm Password *</Label>
+            <PasswordInput
+              id="confirm_password"
+              name="confirm_password"
+              placeholder="Re-enter password"
               minLength={6}
               autoComplete="new-password"
               required

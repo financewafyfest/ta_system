@@ -182,6 +182,7 @@ export async function registerAction(
   const phoneNo = String(formData.get("phone_no") ?? "").trim();
   const upiId = String(formData.get("upi_id") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
 
   if (
     !cicNo ||
@@ -196,6 +197,10 @@ export async function registerAction(
       error:
         "All fields are required and password must be at least 6 characters.",
     };
+  }
+
+  if (password !== confirmPassword) {
+    return { error: "Passwords do not match." };
   }
 
   const supabase = await createClient();
