@@ -94,6 +94,33 @@ export async function verifyClaimAction(
   };
 }
 
+export async function updatePayAmountAction(
+  claimId: string,
+  payAmount: number
+): Promise<AdminActionResult> {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  if (Number.isNaN(payAmount) || payAmount < 0) {
+    return { error: "Please enter a valid non-negative pay amount." };
+  }
+
+  const normalized = Number(payAmount.toFixed(2));
+  const { error } = await supabase
+    .from("ta_applications")
+    .update({ pay_amount: normalized })
+    .eq("id", claimId);
+
+  if (error) {
+    logServerError("updatePayAmountAction", error);
+    return { error: "Failed to update final pay amount." };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  return { success: "Final pay amount updated." };
+}
+
 export async function updatePaymentAction(
   claimId: string,
   paymentStatus: PaymentStatus,

@@ -18,6 +18,7 @@ import {
   Loader2,
   Lock,
   QrCode,
+  Save,
   Search,
   ShieldCheck,
   Smartphone,
@@ -58,7 +59,11 @@ import {
 import { KpiCards } from "@/components/kpi-cards";
 import { PaymentBadge, VerificationBadge } from "@/components/status-badges";
 import { ReceiptLightbox } from "@/components/receipt-lightbox";
-import { updatePaymentAction, verifyClaimAction } from "@/app/admin/actions";
+import {
+  updatePayAmountAction,
+  updatePaymentAction,
+  verifyClaimAction,
+} from "@/app/admin/actions";
 import {
   PAYMENT_MEDIUMS,
   type AdminClaimExtraDetail,
@@ -214,6 +219,33 @@ export function AdminClaimsView({
           status === "verified" && parsedPay !== undefined
             ? Number(parsedPay.toFixed(2))
             : null,
+      });
+      router.refresh();
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleSavePayAmount() {
+    if (!selectedRow) return;
+    const parsedPay = parseFloat(payAmountInput);
+    if (Number.isNaN(parsedPay) || parsedPay < 0) {
+      toast.error("Please enter a valid non-negative final pay amount.");
+      return;
+    }
+    setActionBusy(true);
+    try {
+      const result = await updatePayAmountAction(selectedRow.id, parsedPay);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.success ?? "Final pay amount updated.");
+      const normalized = Number(parsedPay.toFixed(2));
+      setPayAmountInput(String(normalized));
+      setSelectedRow({
+        ...selectedRow,
+        pay_amount: normalized,
       });
       router.refresh();
     } finally {
@@ -813,6 +845,42 @@ export function AdminClaimsView({
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <QrCode className="h-4 w-4 text-primary" />
                       <span>UPI Payout QR &amp; Settlement</span>
+                    </div>
+
+                    <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-3">
+                      <Label htmlFor="final_pay_amount" className="text-xs">
+                        Final Pay Amount (₹)
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="final_pay_amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={payAmountInput}
+                          onChange={(e) => setPayAmountInput(e.target.value)}
+                          disabled={actionBusy}
+                          className="h-9"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={actionBusy}
+                          onClick={handleSavePayAmount}
+                        >
+                          {actionBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          Update
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Adjusting and saving updates the UPI QR code, payment
+                        link, and KPI totals immediately.
+                      </p>
                     </div>
 
                     {selectedRow.payment_status === "unpaid" ? (
