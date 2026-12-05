@@ -41,25 +41,27 @@ export function KpiCards({ kpis }: { kpis: KpiSummary }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {items.map((item) => {
         const Icon = item.icon;
         return (
           <Card key={item.label} className="overflow-hidden">
-            <CardContent className="p-4 flex items-start justify-between gap-3">
+            <CardContent className="p-3.5 sm:p-4 flex items-start justify-between gap-2 sm:gap-3">
               <div className="space-y-1 min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
                   {item.label}
                 </p>
-                <p className="text-xl font-semibold tracking-tight tabular-nums truncate">
+                <p className="text-base sm:text-xl font-semibold tracking-tight tabular-nums truncate">
                   {item.value}
                 </p>
-                <p className="text-[11px] text-muted-foreground">{item.sub}</p>
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate">
+                  {item.sub}
+                </p>
               </div>
               <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${item.accent}`}
+                className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg ${item.accent}`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </CardContent>
           </Card>
