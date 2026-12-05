@@ -94,6 +94,15 @@ export default function RegisterPage() {
             />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="code">CODE (Optional)</Label>
+            <Input
+              id="code"
+              name="code"
+              placeholder="Optional unit / staff code"
+              disabled={pending}
+            />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="name">Full Name *</Label>
             <Input
               id="name"

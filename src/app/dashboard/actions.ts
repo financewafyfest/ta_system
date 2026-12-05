@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logServerError } from "@/lib/utils";
@@ -220,18 +221,23 @@ export async function updateProfileAction(
   if (!user) return { error: "Session expired." };
 
   const name = String(formData.get("name") ?? "").trim();
+  const code = String(formData.get("code") ?? "").trim() || null;
   const place = String(formData.get("place") ?? "").trim();
   const phoneNo = String(formData.get("phone_no") ?? "").trim();
   const upiId = String(formData.get("upi_id") ?? "").trim();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
 
-  if (!name || !place || !phoneNo || !upiId) {
-    return { error: "All editable profile fields are required." };
+  if (!name || !place || !phoneNo || !upiId || !email) {
+    return { error: "Name, place, email, phone number, and UPI ID are required." };
   }
 
   const { error } = await supabase
     .from("profiles")
     .update({
       name,
+      code,
       place,
       phone_no: phoneNo,
       upi_id: upiId,
@@ -243,9 +249,39 @@ export async function updateProfileAction(
     return { error: "Failed to update profile." };
   }
 
+  let emailMessage = "";
+  const currentEmail = (user.email ?? "").toLowerCase();
+  if (email !== currentEmail) {
+    const headersList = await headers();
+    const host = headersList.get("host");
+    const protocol = headersList.get("x-forwarded-proto") ?? "http";
+    const baseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL || (host ? `${protocol}://${host}` : "");
+
+    const { data: emailData, error: emailError } =
+      await supabase.auth.updateUser(
+        { email },
+        { emailRedirectTo: `${baseUrl}/auth/callback?next=/dashboard/profile` }
+      );
+
+    if (emailError) {
+      logServerError("updateProfileAction:email", emailError);
+      return {
+        error: `Profile details saved, but email change failed: ${emailError.message}`,
+      };
+    }
+
+    if (emailData.user?.email?.toLowerCase() === email) {
+      emailMessage = " Email address updated.";
+    } else {
+      emailMessage =
+        " Confirmation link sent to your new email address—click it to finalize the email change.";
+    }
+  }
+
   revalidatePath("/dashboard/profile");
   revalidatePath("/dashboard");
-  return { success: "Profile updated successfully." };
+  return { success: `Profile updated successfully.${emailMessage}` };
 }
 
 export async function completeProfileAction(
@@ -263,18 +299,20 @@ export async function completeProfileAction(
   const cicNo = String(formData.get("cic_no") ?? "")
     .trim()
     .toUpperCase();
+  const code = String(formData.get("code") ?? "").trim() || null;
   const name = String(formData.get("name") ?? "").trim();
   const place = String(formData.get("place") ?? "").trim();
   const phoneNo = String(formData.get("phone_no") ?? "").trim();
   const upiId = String(formData.get("upi_id") ?? "").trim();
 
   if (!cicNo || !name || !place || !phoneNo || !upiId) {
-    return { error: "All profile fields are required." };
+    return { error: "All required profile fields must be filled." };
   }
 
   const { error } = await supabase.from("profiles").insert({
     id: user.id,
     cic_no: cicNo,
+    code,
     name,
     place,
     email: user.email.toLowerCase(),

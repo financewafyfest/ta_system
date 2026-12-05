@@ -85,11 +85,15 @@ interface AdminClaimsViewProps {
   loadError?: string;
 }
 
+function getPayableAmount(row: AdminQueueRow): number {
+  return row.pay_amount ?? row.total_amount;
+}
+
 function buildUpiUri(row: AdminQueueRow): string {
   const rawUpi = row.profiles.upi_id.trim();
   const pa = rawUpi.includes("@") ? rawUpi : `${rawUpi}@upi`;
   const pn = encodeURIComponent(row.profiles.name);
-  const am = Number(row.total_amount).toFixed(2);
+  const am = Number(getPayableAmount(row)).toFixed(2);
   const tn = encodeURIComponent(`TA ${row.profiles.cic_no} ${row.travel_date}`);
   return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
 }
@@ -117,6 +121,7 @@ export function AdminClaimsView({
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   const [adminRemark, setAdminRemark] = React.useState("");
+  const [payAmountInput, setPayAmountInput] = React.useState("");
   const [paymentMedium, setPaymentMedium] =
     React.useState<PaymentMedium>("UPI");
   const [transactionRef, setTransactionRef] = React.useState("");
@@ -140,6 +145,7 @@ export function AdminClaimsView({
   async function openReviewDrawer(row: AdminQueueRow) {
     setSelectedRow(row);
     setAdminRemark(row.admin_remark ?? "");
+    setPayAmountInput(String(row.pay_amount ?? row.total_amount));
     setPaymentMedium(row.payment_medium ?? "UPI");
     setTransactionRef("");
     setExtraDetail(null);
@@ -177,9 +183,24 @@ export function AdminClaimsView({
 
   async function handleVerify(status: "verified" | "rejected") {
     if (!selectedRow) return;
+    const parsedPay =
+      status === "verified" ? parseFloat(payAmountInput) : undefined;
+    if (
+      status === "verified" &&
+      (parsedPay === undefined || Number.isNaN(parsedPay) || parsedPay < 0)
+    ) {
+      toast.error("Please enter a valid non-negative approved pay amount.");
+      return;
+    }
+
     setActionBusy(true);
     try {
-      const result = await verifyClaimAction(selectedRow.id, status, adminRemark);
+      const result = await verifyClaimAction(
+        selectedRow.id,
+        status,
+        adminRemark,
+        parsedPay
+      );
       if (result.error) {
         toast.error(result.error);
         return;
@@ -189,6 +210,10 @@ export function AdminClaimsView({
         ...selectedRow,
         verification_status: status,
         admin_remark: adminRemark.trim() || null,
+        pay_amount:
+          status === "verified" && parsedPay !== undefined
+            ? Number(parsedPay.toFixed(2))
+            : null,
       });
       router.refresh();
     } finally {
@@ -241,7 +266,8 @@ export function AdminClaimsView({
       Purpose: c.purpose,
       "Travel Fare (INR)": c.travel_fare,
       "Other Expenses (INR)": c.other_expenses_amount,
-      "Total (INR)": c.total_amount,
+      "Claimed Total (INR)": c.total_amount,
+      "Approved Pay (INR)": c.pay_amount ?? "",
       Verification: c.verification_status,
       Payment: c.payment_status,
       "Payment Medium": c.payment_medium ?? "",
@@ -420,7 +446,13 @@ export function AdminClaimsView({
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
-                          {formatINR(row.total_amount)}
+                          <div>{formatINR(getPayableAmount(row))}</div>
+                          {row.pay_amount !== null &&
+                            row.pay_amount !== row.total_amount && (
+                              <div className="text-[11px] font-normal text-muted-foreground">
+                                Claimed: {formatINR(row.total_amount)}
+                              </div>
+                            )}
                         </TableCell>
                         <TableCell>
                           <VerificationBadge status={row.verification_status} />
@@ -465,9 +497,17 @@ export function AdminClaimsView({
                           &rarr; {row.to_location}
                         </p>
                       </div>
-                      <span className="font-semibold text-sm tabular-nums">
-                        {formatINR(row.total_amount)}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span className="font-semibold text-sm tabular-nums block">
+                          {formatINR(getPayableAmount(row))}
+                        </span>
+                        {row.pay_amount !== null &&
+                          row.pay_amount !== row.total_amount && (
+                            <span className="text-[11px] text-muted-foreground">
+                              Req: {formatINR(row.total_amount)}
+                            </span>
+                          )}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
@@ -672,11 +712,19 @@ export function AdminClaimsView({
                   </span>
                 </div>
                 <div className="flex justify-between font-semibold text-base border-t border-border pt-1.5">
-                  <span>Total Payable</span>
-                  <span className="tabular-nums text-primary">
+                  <span>Requested Total</span>
+                  <span className="tabular-nums">
                     {formatINR(selectedRow.total_amount)}
                   </span>
                 </div>
+                {selectedRow.pay_amount !== null && (
+                  <div className="flex justify-between font-semibold text-base text-primary">
+                    <span>Approved Pay Amount</span>
+                    <span className="tabular-nums">
+                      {formatINR(selectedRow.pay_amount)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <Separator />
@@ -702,14 +750,35 @@ export function AdminClaimsView({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <Label htmlFor="admin_remark">Verification Remark</Label>
-                  <Textarea
-                    id="admin_remark"
-                    placeholder="Optional approval note or required reason for rejection..."
-                    value={adminRemark}
-                    onChange={(e) => setAdminRemark(e.target.value)}
-                    disabled={actionBusy}
-                  />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pay_amount">
+                      Approved Pay Amount (₹) *
+                    </Label>
+                    <Input
+                      id="pay_amount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={payAmountInput}
+                      onChange={(e) => setPayAmountInput(e.target.value)}
+                      disabled={actionBusy}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Requested: {formatINR(selectedRow.total_amount)}. Adjust if
+                      only a partial amount is approved; UPI QR and payment link
+                      use this amount.
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="admin_remark">Verification Remark</Label>
+                    <Textarea
+                      id="admin_remark"
+                      placeholder="Optional approval note or required reason for rejection..."
+                      value={adminRemark}
+                      onChange={(e) => setAdminRemark(e.target.value)}
+                      disabled={actionBusy}
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       type="button"
@@ -758,7 +827,7 @@ export function AdminClaimsView({
                         <div className="space-y-2.5 text-xs text-center sm:text-left flex-1 w-full">
                           <div className="space-y-1">
                             <p className="font-semibold text-sm text-foreground">
-                              Pay {formatINR(selectedRow.total_amount)}
+                              Pay {formatINR(getPayableAmount(selectedRow))}
                             </p>
                             <p className="text-muted-foreground">
                               Payee: {selectedRow.profiles.name} (
@@ -797,7 +866,8 @@ export function AdminClaimsView({
                     ) : (
                       <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs space-y-1">
                         <p className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          Payment Completed ({formatINR(selectedRow.total_amount)})
+                          Payment Completed (
+                          {formatINR(getPayableAmount(selectedRow))})
                         </p>
                         <p className="text-muted-foreground">
                           Medium: {selectedRow.payment_medium ?? "—"} • Ref:{" "}

@@ -72,8 +72,30 @@ export function ProfileForm({ profile }: { profile: UserProfileView }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="email">Email Address (Locked)</Label>
-            <Input id="email" value={profile.email} disabled />
+            <Label htmlFor="code">CODE (Optional)</Label>
+            <Input
+              id="code"
+              name="code"
+              defaultValue={profile.code ?? ""}
+              placeholder="Optional code"
+              disabled={pending}
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="email">Email Address *</Label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              defaultValue={profile.email}
+              required
+              disabled={pending}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              If email confirmation is enabled, changing your email sends a
+              verification link to the new address.
+            </p>
           </div>
 
           <div className="space-y-1.5">

@@ -25,7 +25,7 @@ export default async function EditClaimPage({
   const { data: claim } = await supabase
     .from("ta_applications")
     .select(
-      "id, user_id, travel_date, co_travellers, purpose, from_location, to_location, distance_km, travel_fare, mode, attachments, other_expenses_amount, other_expenses_desc, total_amount, remarks, verification_status, admin_remark, payment_status, payment_medium, transaction_ref, verified_at, paid_at"
+      "id, user_id, travel_date, co_travellers, purpose, from_location, to_location, distance_km, travel_fare, mode, attachments, other_expenses_amount, other_expenses_desc, total_amount, pay_amount, remarks, verification_status, admin_remark, payment_status, payment_medium, transaction_ref, verified_at, paid_at"
     )
     .eq("id", id)
     .eq("user_id", user.id)

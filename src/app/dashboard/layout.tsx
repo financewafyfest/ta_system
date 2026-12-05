@@ -63,6 +63,7 @@ export default async function DashboardLayout({
         email={user.email ?? ""}
         defaults={{
           cic_no: typeof meta.cic_no === "string" ? meta.cic_no : "",
+          code: typeof meta.code === "string" ? meta.code : "",
           name: typeof meta.name === "string" ? meta.name : "",
           place: typeof meta.place === "string" ? meta.place : "",
           phone_no: typeof meta.phone_no === "string" ? meta.phone_no : "",

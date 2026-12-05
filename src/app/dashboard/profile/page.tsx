@@ -15,7 +15,7 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("cic_no, name, place, email, phone_no, upi_id, is_approved")
+    .select("cic_no, code, name, place, email, phone_no, upi_id, is_approved")
     .eq("id", user.id)
     .maybeSingle();
 

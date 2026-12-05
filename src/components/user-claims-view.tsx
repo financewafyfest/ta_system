@@ -80,7 +80,7 @@ export function UserClaimsView({
       const { data, error } = await supabase
         .from("ta_applications")
         .select(
-          "id, user_id, travel_date, co_travellers, purpose, from_location, to_location, distance_km, travel_fare, mode, attachments, other_expenses_amount, other_expenses_desc, total_amount, remarks, verification_status, admin_remark, payment_status, payment_medium, transaction_ref, verified_at, paid_at"
+          "id, user_id, travel_date, co_travellers, purpose, from_location, to_location, distance_km, travel_fare, mode, attachments, other_expenses_amount, other_expenses_desc, total_amount, pay_amount, remarks, verification_status, admin_remark, payment_status, payment_medium, transaction_ref, verified_at, paid_at"
         )
         .eq("id", claimId)
         .single();
@@ -213,7 +213,13 @@ export function UserClaimsView({
                             <div>{claim.distance_km} km</div>
                           </TableCell>
                           <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
-                            {formatINR(claim.total_amount)}
+                            <div>{formatINR(claim.pay_amount ?? claim.total_amount)}</div>
+                            {claim.pay_amount !== null &&
+                              claim.pay_amount !== claim.total_amount && (
+                                <div className="text-[11px] font-normal text-muted-foreground">
+                                  Claimed: {formatINR(claim.total_amount)}
+                                </div>
+                              )}
                           </TableCell>
                           <TableCell>
                             <VerificationBadge
@@ -480,10 +486,18 @@ export function UserClaimsView({
                 </div>
                 <div className="flex justify-between font-semibold text-base pt-1 border-t border-border">
                   <span>Total Claimed</span>
-                  <span className="tabular-nums text-primary">
+                  <span className="tabular-nums">
                     {formatINR(selectedDetail.total_amount)}
                   </span>
                 </div>
+                {selectedDetail.pay_amount !== null && (
+                  <div className="flex justify-between font-semibold text-base text-primary">
+                    <span>Approved Pay Amount</span>
+                    <span className="tabular-nums">
+                      {formatINR(selectedDetail.pay_amount)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {selectedDetail.remarks && (

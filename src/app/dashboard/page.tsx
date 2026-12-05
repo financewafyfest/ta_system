@@ -41,7 +41,7 @@ export default async function DashboardPage({
     supabase
       .from("ta_applications")
       .select(
-        "id, travel_date, purpose, from_location, to_location, distance_km, mode, total_amount, verification_status, payment_status, payment_medium, admin_remark",
+        "id, travel_date, purpose, from_location, to_location, distance_km, mode, total_amount, pay_amount, verification_status, payment_status, payment_medium, admin_remark",
         { count: "exact" }
       )
       .eq("user_id", user.id)

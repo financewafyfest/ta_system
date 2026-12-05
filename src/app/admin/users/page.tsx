@@ -33,7 +33,7 @@ export default async function AdminUsersPage({
   let usersQuery = supabase
     .from("profiles")
     .select(
-      "id, cic_no, name, place, email, phone_no, upi_id, role, is_approved, created_at",
+      "id, cic_no, code, name, place, email, phone_no, upi_id, role, is_approved, created_at",
       { count: "exact" }
     );
 

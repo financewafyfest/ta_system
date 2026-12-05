@@ -14,6 +14,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   cic_no text UNIQUE NOT NULL,
+  code text,
   name text NOT NULL,
   place text NOT NULL,
   email text UNIQUE NOT NULL,
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS public.ta_applications (
   other_expenses_amount numeric(10,2) NOT NULL DEFAULT 0 CHECK (other_expenses_amount >= 0),
   other_expenses_desc text,
   total_amount numeric(10,2) GENERATED ALWAYS AS (travel_fare + other_expenses_amount) STORED,
+  pay_amount numeric(10,2) CHECK (pay_amount IS NULL OR pay_amount >= 0),
   remarks text,
   verification_status text NOT NULL DEFAULT 'pending' CHECK (verification_status IN ('pending', 'verified', 'rejected')),
   admin_remark text,
@@ -52,6 +54,13 @@ CREATE TABLE IF NOT EXISTS public.ta_applications (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Idempotent column upgrades for existing deployments
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS code text;
+
+ALTER TABLE public.ta_applications
+  ADD COLUMN IF NOT EXISTS pay_amount numeric(10,2) CHECK (pay_amount IS NULL OR pay_amount >= 0);
 
 -- ============================================================================
 -- 2. INDEXES (Low-Scan, Index-Only / Fast Pagination)
@@ -147,6 +156,7 @@ BEGIN
   INSERT INTO public.profiles (
     id,
     cic_no,
+    code,
     name,
     place,
     email,
@@ -158,6 +168,7 @@ BEGIN
   VALUES (
     NEW.id,
     v_cic,
+    NULLIF(trim(COALESCE(NEW.raw_user_meta_data ->> 'code', '')), ''),
     trim(COALESCE(NEW.raw_user_meta_data ->> 'name', 'User')),
     trim(COALESCE(NEW.raw_user_meta_data ->> 'place', '')),
     lower(trim(NEW.email)),
@@ -178,6 +189,29 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user();
 
+-- Sync auth.users email updates into public.profiles.email so CIC login stays in sync
+CREATE OR REPLACE FUNCTION public.sync_user_email_to_profile()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email IS NOT NULL THEN
+    UPDATE public.profiles
+    SET email = lower(trim(NEW.email))
+    WHERE id = NEW.id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_email_updated ON auth.users;
+CREATE TRIGGER on_auth_user_email_updated
+  AFTER UPDATE OF email ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_user_email_to_profile();
+
 -- Prevent non-admins from escalating role, approval, or changing CIC No.
 CREATE OR REPLACE FUNCTION public.enforce_profile_update_rules()
 RETURNS trigger
@@ -186,8 +220,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  -- Allow direct SQL / service_role maintenance when auth.uid() is NULL
-  IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+  -- Allow direct SQL / service_role maintenance or auth.users email-sync trigger (depth > 1)
+  IF auth.uid() IS NOT NULL AND NOT public.is_admin() AND pg_trigger_depth() <= 1 THEN
     IF NEW.role IS DISTINCT FROM OLD.role THEN
       RAISE EXCEPTION 'Only administrators can change user roles';
     END IF;
@@ -198,12 +232,13 @@ BEGIN
       RAISE EXCEPTION 'CIC No. cannot be changed by user';
     END IF;
     IF NEW.email IS DISTINCT FROM OLD.email THEN
-      RAISE EXCEPTION 'Email cannot be changed directly';
+      RAISE EXCEPTION 'Email must be updated via account email verification';
     END IF;
   END IF;
 
   NEW.cic_no := upper(trim(NEW.cic_no));
   NEW.email := lower(trim(NEW.email));
+  NEW.code := NULLIF(trim(NEW.code), '');
   RETURN NEW;
 END;
 $$;
@@ -226,7 +261,11 @@ BEGIN
 
   -- Allow direct DB / service_role operations when auth.uid() is NULL
   IF auth.uid() IS NULL OR public.is_admin() THEN
-    -- Admin workflow timestamps
+    -- Admin workflow timestamps & approved pay amount
+    IF NEW.verification_status = 'verified' THEN
+      NEW.pay_amount := COALESCE(NEW.pay_amount, OLD.total_amount);
+    END IF;
+
     IF NEW.verification_status IN ('verified', 'rejected')
        AND OLD.verification_status IS DISTINCT FROM NEW.verification_status THEN
       NEW.verified_by := COALESCE(NEW.verified_by, auth.uid());
@@ -235,6 +274,7 @@ BEGIN
        AND OLD.verification_status IS DISTINCT FROM 'pending' THEN
       NEW.verified_by := NULL;
       NEW.verified_at := NULL;
+      NEW.pay_amount := NULL;
     END IF;
 
     IF NEW.payment_status = 'paid' AND OLD.payment_status IS DISTINCT FROM 'paid' THEN
@@ -257,13 +297,14 @@ BEGIN
   END IF;
 
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.pay_amount IS DISTINCT FROM OLD.pay_amount
      OR NEW.payment_status IS DISTINCT FROM OLD.payment_status
      OR NEW.payment_medium IS DISTINCT FROM OLD.payment_medium
      OR NEW.transaction_ref IS DISTINCT FROM OLD.transaction_ref
      OR NEW.verified_by IS DISTINCT FROM OLD.verified_by
      OR NEW.verified_at IS DISTINCT FROM OLD.verified_at
      OR NEW.paid_at IS DISTINCT FROM OLD.paid_at THEN
-    RAISE EXCEPTION 'Non-admin users cannot modify verification or payment metadata';
+    RAISE EXCEPTION 'Non-admin users cannot modify verification, pay amount, or payment metadata';
   END IF;
 
   -- If owner updates a rejected claim, reset back to pending and clear admin remark
@@ -272,6 +313,7 @@ BEGIN
     NEW.admin_remark := NULL;
     NEW.verified_by := NULL;
     NEW.verified_at := NULL;
+    NEW.pay_amount := NULL;
   ELSIF NEW.verification_status IS DISTINCT FROM OLD.verification_status THEN
     RAISE EXCEPTION 'Non-admin users cannot change verification status';
   ELSIF NEW.admin_remark IS DISTINCT FROM OLD.admin_remark THEN
@@ -312,8 +354,8 @@ AS $$
   SELECT
     COALESCE(SUM(total_amount), 0)::numeric AS total_claimed,
     COALESCE(SUM(total_amount) FILTER (WHERE verification_status = 'pending'), 0)::numeric AS pending_verification,
-    COALESCE(SUM(total_amount) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid'), 0)::numeric AS verified_unpaid,
-    COALESCE(SUM(total_amount) FILTER (WHERE payment_status = 'paid'), 0)::numeric AS total_paid,
+    COALESCE(SUM(COALESCE(pay_amount, total_amount)) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid'), 0)::numeric AS verified_unpaid,
+    COALESCE(SUM(COALESCE(pay_amount, total_amount)) FILTER (WHERE payment_status = 'paid'), 0)::numeric AS total_paid,
     COUNT(*)::bigint AS total_count,
     COUNT(*) FILTER (WHERE verification_status = 'pending')::bigint AS pending_count,
     COUNT(*) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid')::bigint AS verified_unpaid_count,
@@ -351,8 +393,8 @@ BEGIN
   SELECT
     COALESCE(SUM(total_amount), 0)::numeric AS total_claimed,
     COALESCE(SUM(total_amount) FILTER (WHERE verification_status = 'pending'), 0)::numeric AS pending_verification,
-    COALESCE(SUM(total_amount) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid'), 0)::numeric AS verified_unpaid,
-    COALESCE(SUM(total_amount) FILTER (WHERE payment_status = 'paid'), 0)::numeric AS total_paid,
+    COALESCE(SUM(COALESCE(pay_amount, total_amount)) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid'), 0)::numeric AS verified_unpaid,
+    COALESCE(SUM(COALESCE(pay_amount, total_amount)) FILTER (WHERE payment_status = 'paid'), 0)::numeric AS total_paid,
     COUNT(*)::bigint AS total_count,
     COUNT(*) FILTER (WHERE verification_status = 'pending')::bigint AS pending_count,
     COUNT(*) FILTER (WHERE verification_status = 'verified' AND payment_status = 'unpaid')::bigint AS verified_unpaid_count,
@@ -425,6 +467,7 @@ CREATE POLICY "ta_insert_approved_own"
       AND public.is_approved_user()
       AND verification_status = 'pending'
       AND payment_status = 'unpaid'
+      AND pay_amount IS NULL
       AND verified_by IS NULL
       AND verified_at IS NULL
       AND paid_at IS NULL

@@ -173,6 +173,7 @@ export async function registerAction(
   const cicNo = String(formData.get("cic_no") ?? "")
     .trim()
     .toUpperCase();
+  const code = String(formData.get("code") ?? "").trim() || null;
   const name = String(formData.get("name") ?? "").trim();
   const place = String(formData.get("place") ?? "").trim();
   const email = String(formData.get("email") ?? "")
@@ -232,6 +233,7 @@ export async function registerAction(
       emailRedirectTo: `${baseUrl}/auth/callback?next=/dashboard`,
       data: {
         cic_no: cicNo,
+        code,
         name,
         place,
         phone_no: phoneNo,
@@ -269,6 +271,7 @@ export async function registerAction(
       {
         id: data.user.id,
         cic_no: cicNo,
+        code,
         name,
         place,
         email,

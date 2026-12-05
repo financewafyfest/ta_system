@@ -183,9 +183,16 @@ export function AdminUsersView({
                     {users.map((u) => (
                       <TableRow key={u.id}>
                         <TableCell>
-                          <Badge variant="default" className="font-mono">
-                            {u.cic_no}
-                          </Badge>
+                          <div className="flex flex-col gap-1 items-start">
+                            <Badge variant="default" className="font-mono">
+                              {u.cic_no}
+                            </Badge>
+                            {u.code && (
+                              <span className="text-[11px] font-mono text-muted-foreground">
+                                Code: {u.code}
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <p className="font-medium">{u.name}</p>

@@ -41,7 +41,8 @@ async function requireAdmin() {
 export async function verifyClaimAction(
   claimId: string,
   status: VerificationStatus,
-  adminRemark: string
+  adminRemark: string,
+  payAmount?: number
 ): Promise<AdminActionResult> {
   const { supabase, error: authError } = await requireAdmin();
   if (authError) return { error: authError };
@@ -50,12 +51,30 @@ export async function verifyClaimAction(
     return { error: "Please enter a remark explaining why this claim was rejected." };
   }
 
+  if (status === "verified") {
+    if (payAmount === undefined || Number.isNaN(payAmount) || payAmount < 0) {
+      return { error: "Please enter a valid non-negative approved pay amount." };
+    }
+  }
+
+  const updateData: {
+    verification_status: VerificationStatus;
+    admin_remark: string | null;
+    pay_amount?: number | null;
+  } = {
+    verification_status: status,
+    admin_remark: adminRemark.trim() || null,
+  };
+
+  if (status === "verified" && payAmount !== undefined) {
+    updateData.pay_amount = Number(payAmount.toFixed(2));
+  } else if (status === "rejected") {
+    updateData.pay_amount = null;
+  }
+
   const { error } = await supabase
     .from("ta_applications")
-    .update({
-      verification_status: status,
-      admin_remark: adminRemark.trim() || null,
-    })
+    .update(updateData)
     .eq("id", claimId);
 
   if (error) {

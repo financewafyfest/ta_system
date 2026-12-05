@@ -56,7 +56,7 @@ export default async function AdminQueuePage({
   let claimsQuery = supabase
     .from("ta_applications")
     .select(
-      "id, user_id, travel_date, purpose, from_location, to_location, distance_km, travel_fare, other_expenses_amount, total_amount, mode, verification_status, admin_remark, payment_status, payment_medium, profiles!ta_applications_user_id_fkey!inner(cic_no, name, place, upi_id)",
+      "id, user_id, travel_date, purpose, from_location, to_location, distance_km, travel_fare, other_expenses_amount, total_amount, pay_amount, mode, verification_status, admin_remark, payment_status, payment_medium, profiles!ta_applications_user_id_fkey!inner(cic_no, name, place, upi_id)",
       { count: "exact" }
     );
 

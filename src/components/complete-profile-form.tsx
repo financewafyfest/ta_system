@@ -22,6 +22,7 @@ interface CompleteProfileFormProps {
   email: string;
   defaults: {
     cic_no: string;
+    code: string;
     name: string;
     place: string;
     phone_no: string;
@@ -86,6 +87,16 @@ export function CompleteProfileForm({
               />
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor="code">CODE (Optional)</Label>
+              <Input
+                id="code"
+                name="code"
+                defaultValue={defaults.code}
+                placeholder="Optional code"
+                disabled={pending}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="name">Full Name *</Label>
               <Input
                 id="name"

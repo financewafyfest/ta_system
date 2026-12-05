@@ -50,6 +50,7 @@ export interface UserClaimRow {
   distance_km: number;
   mode: TravelMode;
   total_amount: number;
+  pay_amount: number | null;
   verification_status: VerificationStatus;
   payment_status: PaymentStatus;
   payment_medium: PaymentMedium | null;
@@ -72,6 +73,7 @@ export interface ClaimDetail {
   other_expenses_amount: number;
   other_expenses_desc: string | null;
   total_amount: number;
+  pay_amount: number | null;
   remarks: string | null;
   verification_status: VerificationStatus;
   admin_remark: string | null;
@@ -85,6 +87,7 @@ export interface ClaimDetail {
 /** Strict projection for /dashboard/profile */
 export interface UserProfileView {
   cic_no: string;
+  code: string | null;
   name: string;
   place: string;
   email: string;
@@ -105,6 +108,7 @@ export interface AdminQueueRow {
   travel_fare: number;
   other_expenses_amount: number;
   total_amount: number;
+  pay_amount: number | null;
   mode: TravelMode;
   verification_status: VerificationStatus;
   admin_remark: string | null;
@@ -137,6 +141,7 @@ export interface AdminClaimExtraDetail {
 export interface AdminUserRow {
   id: string;
   cic_no: string;
+  code: string | null;
   name: string;
   place: string;
   email: string;
