@@ -100,7 +100,7 @@ export async function loginWithCicAction(
   return {
     success: match.is_approved
       ? "Signed in successfully."
-      : "Signed in. Your account is pending admin approval.",
+      : "Signed in. Your account approval is currently disabled by an administrator.",
     redirectTo: destination,
   };
 }
@@ -283,14 +283,13 @@ export async function registerAction(
         phone_no: phoneNo,
         upi_id: upiId,
         role: "user",
-        is_approved: false,
+        is_approved: true,
       },
       { onConflict: "id", ignoreDuplicates: true }
     );
 
     return {
-      success:
-        "Account created! An administrator must approve your profile before you can submit TA claims.",
+      success: "Account created! You can now submit Travel Allowance claims.",
       redirectTo: "/dashboard",
     };
   }

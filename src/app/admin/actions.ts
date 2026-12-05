@@ -61,6 +61,10 @@ export async function verifyClaimAction(
     verification_status: VerificationStatus;
     admin_remark: string | null;
     pay_amount?: number | null;
+    payment_status?: PaymentStatus;
+    payment_medium?: PaymentMedium | null;
+    transaction_ref?: string | null;
+    paid_at?: string | null;
   } = {
     verification_status: status,
     admin_remark: adminRemark.trim() || null,
@@ -70,6 +74,10 @@ export async function verifyClaimAction(
     updateData.pay_amount = Number(payAmount.toFixed(2));
   } else if (status === "rejected") {
     updateData.pay_amount = null;
+    updateData.payment_status = "unpaid";
+    updateData.payment_medium = null;
+    updateData.transaction_ref = null;
+    updateData.paid_at = null;
   }
 
   const { error } = await supabase

@@ -73,8 +73,8 @@ export default function RegisterPage() {
           Create TA Portal Account
         </CardTitle>
         <CardDescription>
-          Register your CIC profile. Administrator approval is required before
-          submitting travel allowance claims.
+          Register your CIC profile to submit and track travel allowance
+          claims.
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>

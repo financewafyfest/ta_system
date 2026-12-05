@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   phone_no text NOT NULL,
   upi_id text NOT NULL,
   role text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
-  is_approved boolean NOT NULL DEFAULT false,
+  is_approved boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS public.ta_applications (
 -- Idempotent column upgrades for existing deployments
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS code text;
+
+ALTER TABLE public.profiles
+  ALTER COLUMN is_approved SET DEFAULT true;
 
 ALTER TABLE public.ta_applications
   ADD COLUMN IF NOT EXISTS pay_amount numeric(10,2) CHECK (pay_amount IS NULL OR pay_amount >= 0);
@@ -181,7 +184,7 @@ BEGIN
     trim(COALESCE(NEW.raw_user_meta_data ->> 'phone_no', '')),
     trim(COALESCE(NEW.raw_user_meta_data ->> 'upi_id', '')),
     'user',
-    false
+    true
   )
   ON CONFLICT (id) DO NOTHING;
 
@@ -281,6 +284,14 @@ BEGIN
       NEW.verified_by := NULL;
       NEW.verified_at := NULL;
       NEW.pay_amount := NULL;
+    END IF;
+
+    IF NEW.verification_status = 'rejected' THEN
+      NEW.pay_amount := NULL;
+      NEW.payment_status := 'unpaid';
+      NEW.payment_medium := NULL;
+      NEW.transaction_ref := NULL;
+      NEW.paid_at := NULL;
     END IF;
 
     IF NEW.payment_status = 'paid' AND OLD.payment_status IS DISTINCT FROM 'paid' THEN
@@ -443,7 +454,7 @@ CREATE POLICY "profiles_insert_own"
   WITH CHECK (
     auth.uid() = id
     AND role = 'user'
-    AND is_approved = false
+    AND is_approved = true
   );
 
 DROP POLICY IF EXISTS "profiles_update_own_or_admin" ON public.profiles;

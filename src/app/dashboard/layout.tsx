@@ -86,11 +86,11 @@ export default async function DashboardLayout({
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">Account Pending Administrator Approval</p>
+            <p className="font-semibold">Account Approval Paused</p>
             <p className="text-xs opacity-90 mt-0.5">
-              Your profile ({shellUser.cic_no}) has been created, but you cannot
-              submit new Travel Allowance claims until an administrator approves
-              your account.
+              Your profile ({shellUser.cic_no}) is currently not approved by an
+              administrator. New Travel Allowance claim submissions are disabled
+              until approval is restored.
             </p>
           </div>
         </div>

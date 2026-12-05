@@ -219,7 +219,14 @@ export function AdminClaimsView({
           status === "verified" && parsedPay !== undefined
             ? Number(parsedPay.toFixed(2))
             : null,
+        ...(status === "rejected"
+          ? { payment_status: "unpaid" as const, payment_medium: null }
+          : {}),
       });
+      if (status === "rejected") {
+        setPayAmountInput(String(selectedRow.total_amount));
+        setTransactionRef("");
+      }
       router.refresh();
     } finally {
       setActionBusy(false);
@@ -762,23 +769,53 @@ export function AdminClaimsView({
               <Separator />
 
               {selectedRow.verification_status === "verified" ? (
-                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                      <Lock className="h-3.5 w-3.5" />
-                      Verified &amp; Locked
-                    </span>
-                    {extraDetail?.verified_at && (
-                      <span className="text-muted-foreground">
-                        {formatDate(extraDetail.verified_at)}
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                        <Lock className="h-3.5 w-3.5" />
+                        Verified &amp; Locked
                       </span>
+                      {extraDetail?.verified_at && (
+                        <span className="text-muted-foreground">
+                          {formatDate(extraDetail.verified_at)}
+                        </span>
+                      )}
+                    </div>
+                    {selectedRow.admin_remark && (
+                      <p className="text-muted-foreground">
+                        Remark: {selectedRow.admin_remark}
+                      </p>
                     )}
                   </div>
-                  {selectedRow.admin_remark && (
-                    <p className="text-muted-foreground">
-                      Remark: {selectedRow.admin_remark}
-                    </p>
-                  )}
+
+                  <div className="space-y-2 rounded-xl border border-rose-500/20 bg-rose-500/5 p-3">
+                    <Label htmlFor="admin_remark" className="text-xs">
+                      Rejection Remark (Required to Reject)
+                    </Label>
+                    <Textarea
+                      id="admin_remark"
+                      placeholder="Enter reason for rejecting this verified claim..."
+                      value={adminRemark}
+                      onChange={(e) => setAdminRemark(e.target.value)}
+                      disabled={actionBusy}
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      className="w-full"
+                      disabled={actionBusy}
+                      onClick={() => handleVerify("rejected")}
+                    >
+                      {actionBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <XCircle className="h-4 w-4" />
+                      )}
+                      Reject Claim
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-3">

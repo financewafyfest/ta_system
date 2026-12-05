@@ -324,7 +324,7 @@ export async function completeProfileAction(
     phone_no: phoneNo,
     upi_id: upiId,
     role: "user",
-    is_approved: false,
+    is_approved: true,
   });
 
   if (error) {
