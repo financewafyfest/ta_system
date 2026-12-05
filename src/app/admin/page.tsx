@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { logServerError } from "@/lib/utils";
 import { AdminClaimsView, type AdminTab } from "@/components/admin-claims-view";
 import type { AdminQueueRow, KpiSummary } from "@/types/database";
 
@@ -55,7 +56,7 @@ export default async function AdminQueuePage({
   let claimsQuery = supabase
     .from("ta_applications")
     .select(
-      "id, user_id, travel_date, purpose, from_location, to_location, distance_km, travel_fare, other_expenses_amount, total_amount, mode, verification_status, admin_remark, payment_status, payment_medium, profiles!inner(cic_no, name, place, upi_id)",
+      "id, user_id, travel_date, purpose, from_location, to_location, distance_km, travel_fare, other_expenses_amount, total_amount, mode, verification_status, admin_remark, payment_status, payment_medium, profiles!ta_applications_user_id_fkey!inner(cic_no, name, place, upi_id)",
       { count: "exact" }
     );
 
@@ -88,6 +89,13 @@ export default async function AdminQueuePage({
     claimsQuery.order("travel_date", { ascending: false }).range(from, to),
   ]);
 
+  if (claimsResult.error) {
+    logServerError("AdminQueuePage:claims", claimsResult.error);
+  }
+  if (kpiResult.error) {
+    logServerError("AdminQueuePage:kpis", kpiResult.error);
+  }
+
   const rawKpi = Array.isArray(kpiResult.data)
     ? (kpiResult.data[0] as KpiSummary | undefined)
     : undefined;
@@ -108,6 +116,7 @@ export default async function AdminQueuePage({
       pageSize={PAGE_SIZE}
       activeTab={tab}
       searchQuery={queryText}
+      loadError={claimsResult.error ? "Failed to load claims queue." : undefined}
     />
   );
 }

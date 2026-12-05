@@ -16,9 +16,11 @@ import {
   Image as ImageIcon,
   IndianRupee,
   Loader2,
+  Lock,
   QrCode,
   Search,
   ShieldCheck,
+  Smartphone,
   XCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -80,6 +82,7 @@ interface AdminClaimsViewProps {
   pageSize: number;
   activeTab: AdminTab;
   searchQuery: string;
+  loadError?: string;
 }
 
 function buildUpiUri(row: AdminQueueRow): string {
@@ -99,6 +102,7 @@ export function AdminClaimsView({
   pageSize,
   activeTab,
   searchQuery,
+  loadError,
 }: AdminClaimsViewProps) {
   const router = useRouter();
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -147,7 +151,7 @@ export function AdminClaimsView({
       const { data, error } = await supabase
         .from("ta_applications")
         .select(
-          "id, attachments, remarks, co_travellers, other_expenses_desc, transaction_ref, verified_at, paid_at, profiles!inner(phone_no)"
+          "id, attachments, remarks, co_travellers, other_expenses_desc, transaction_ref, verified_at, paid_at, profiles!ta_applications_user_id_fkey!inner(phone_no)"
         )
         .eq("id", row.id)
         .single();
@@ -355,7 +359,11 @@ export function AdminClaimsView({
           </span>
         </CardHeader>
         <CardContent className="p-0">
-          {claims.length === 0 ? (
+          {loadError ? (
+            <div className="py-16 text-center text-sm text-rose-600 dark:text-rose-400">
+              {loadError}
+            </div>
+          ) : claims.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
               No claims match the selected filter.
             </div>
@@ -673,40 +681,61 @@ export function AdminClaimsView({
 
               <Separator />
 
-              <div className="space-y-3">
-                <Label htmlFor="admin_remark">Verification Remark</Label>
-                <Textarea
-                  id="admin_remark"
-                  placeholder="Optional approval note or required reason for rejection..."
-                  value={adminRemark}
-                  onChange={(e) => setAdminRemark(e.target.value)}
-                  disabled={actionBusy}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    disabled={actionBusy}
-                    onClick={() => handleVerify("verified")}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
-                    {actionBusy ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4" />
+              {selectedRow.verification_status === "verified" ? (
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                      <Lock className="h-3.5 w-3.5" />
+                      Verified &amp; Locked
+                    </span>
+                    {extraDetail?.verified_at && (
+                      <span className="text-muted-foreground">
+                        {formatDate(extraDetail.verified_at)}
+                      </span>
                     )}
-                    Verify &amp; Lock
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={actionBusy}
-                    onClick={() => handleVerify("rejected")}
-                  >
-                    <XCircle className="h-4 w-4" />
-                    Reject Claim
-                  </Button>
+                  </div>
+                  {selectedRow.admin_remark && (
+                    <p className="text-muted-foreground">
+                      Remark: {selectedRow.admin_remark}
+                    </p>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-3">
+                  <Label htmlFor="admin_remark">Verification Remark</Label>
+                  <Textarea
+                    id="admin_remark"
+                    placeholder="Optional approval note or required reason for rejection..."
+                    value={adminRemark}
+                    onChange={(e) => setAdminRemark(e.target.value)}
+                    disabled={actionBusy}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => handleVerify("verified")}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      {actionBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4" />
+                      )}
+                      Verify &amp; Lock
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={actionBusy}
+                      onClick={() => handleVerify("rejected")}
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Reject Claim
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {selectedRow.verification_status === "verified" && (
                 <>
@@ -717,28 +746,70 @@ export function AdminClaimsView({
                       <span>UPI Payout QR &amp; Settlement</span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-border bg-white dark:bg-zinc-900 p-4">
-                      <div className="rounded-lg bg-white p-2 border border-zinc-200 shrink-0">
-                        <QRCodeSVG
-                          value={buildUpiUri(selectedRow)}
-                          size={128}
-                          level="M"
-                        />
+                    {selectedRow.payment_status === "unpaid" ? (
+                      <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl border border-border bg-white dark:bg-zinc-900 p-4">
+                        <div className="rounded-lg bg-white p-2 border border-zinc-200 shrink-0">
+                          <QRCodeSVG
+                            value={buildUpiUri(selectedRow)}
+                            size={128}
+                            level="M"
+                          />
+                        </div>
+                        <div className="space-y-2.5 text-xs text-center sm:text-left flex-1 w-full">
+                          <div className="space-y-1">
+                            <p className="font-semibold text-sm text-foreground">
+                              Pay {formatINR(selectedRow.total_amount)}
+                            </p>
+                            <p className="text-muted-foreground">
+                              Payee: {selectedRow.profiles.name} (
+                              {selectedRow.profiles.upi_id})
+                            </p>
+                            <p className="text-muted-foreground">
+                              Note: TA {selectedRow.profiles.cic_no}{" "}
+                              {selectedRow.travel_date}
+                            </p>
+                          </div>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <Button asChild size="sm" className="w-full sm:w-auto">
+                              <a href={buildUpiUri(selectedRow)}>
+                                <Smartphone className="h-4 w-4" />
+                                Pay via UPI App
+                              </a>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="w-full sm:w-auto"
+                              onClick={() => {
+                                navigator.clipboard.writeText(
+                                  selectedRow.profiles.upi_id
+                                );
+                                toast.success("UPI ID copied");
+                              }}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy UPI ID
+                            </Button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="space-y-1.5 text-xs text-center sm:text-left">
-                        <p className="font-semibold text-sm text-foreground">
-                          Scan to Pay {formatINR(selectedRow.total_amount)}
+                    ) : (
+                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs space-y-1">
+                        <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          Payment Completed ({formatINR(selectedRow.total_amount)})
                         </p>
                         <p className="text-muted-foreground">
-                          Payee: {selectedRow.profiles.name} (
-                          {selectedRow.profiles.upi_id})
+                          Medium: {selectedRow.payment_medium ?? "—"} • Ref:{" "}
+                          {extraDetail?.transaction_ref || "—"}
                         </p>
-                        <p className="text-muted-foreground">
-                          Note: TA {selectedRow.profiles.cic_no}{" "}
-                          {selectedRow.travel_date}
-                        </p>
+                        {extraDetail?.paid_at && (
+                          <p className="text-muted-foreground">
+                            Paid On: {formatDate(extraDetail.paid_at)}
+                          </p>
+                        )}
                       </div>
-                    </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
