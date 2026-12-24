@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getClaimsControlState } from "@/lib/app-settings";
 import { logServerError } from "@/lib/utils";
 import type { TravelMode } from "@/types/database";
 
@@ -38,6 +39,14 @@ export async function createClaimAction(
   } = await supabase.auth.getUser();
 
   if (!user) return { error: "Session expired. Please sign in again." };
+
+  const { claimsEnabled } = await getClaimsControlState(supabase);
+  if (!claimsEnabled) {
+    return {
+      error:
+        "New Travel Allowance claim submissions are currently closed by an administrator.",
+    };
+  }
 
   if (
     !payload.travel_date ||
@@ -76,6 +85,13 @@ export async function createClaimAction(
   if (error) {
     logServerError("createClaimAction", error);
     if (error.message.includes("row-level security")) {
+      const latestState = await getClaimsControlState(supabase);
+      if (!latestState.claimsEnabled) {
+        return {
+          error:
+            "New Travel Allowance claim submissions are currently closed by an administrator.",
+        };
+      }
       return {
         error:
           "Your account must be approved by an administrator before submitting claims.",
@@ -106,6 +122,14 @@ export async function updateClaimAction(
   } = await supabase.auth.getUser();
 
   if (!user) return { error: "Session expired. Please sign in again." };
+
+  const { claimsEnabled } = await getClaimsControlState(supabase);
+  if (!claimsEnabled) {
+    return {
+      error:
+        "New Travel Allowance claim submissions are currently closed by an administrator.",
+    };
+  }
 
   if (!payload.mode.trim()) {
     return { error: "Please select at least one mode of travel." };
@@ -195,6 +219,14 @@ export async function deleteClaimAction(
   } = await supabase.auth.getUser();
 
   if (!user) return { error: "Session expired. Please sign in again." };
+
+  const { claimsEnabled } = await getClaimsControlState(supabase);
+  if (!claimsEnabled) {
+    return {
+      error:
+        "New Travel Allowance claim submissions are currently closed by an administrator.",
+    };
+  }
 
   const { data: claim, error: fetchError } = await supabase
     .from("ta_applications")

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   FilePlus2,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   Shield,
@@ -30,9 +31,15 @@ interface AppShellProps {
     is_approved: boolean;
   };
   mode: "user" | "admin";
+  claimsEnabled?: boolean;
 }
 
-export function AppShell({ children, user, mode }: AppShellProps) {
+export function AppShell({
+  children,
+  user,
+  mode,
+  claimsEnabled = true,
+}: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -75,6 +82,23 @@ export function AppShell({ children, user, mode }: AppShellProps) {
             <nav className="hidden md:flex items-center gap-1">
               {links.map((item) => {
                 const Icon = item.icon;
+                const disabled =
+                  mode === "user" &&
+                  item.href === "/dashboard/new" &&
+                  !claimsEnabled;
+                if (disabled) {
+                  return (
+                    <span
+                      key={item.href}
+                      aria-disabled="true"
+                      title="New claims are currently disabled by an administrator"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground/60 cursor-not-allowed select-none"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      {item.label}
+                    </span>
+                  );
+                }
                 const active =
                   item.href === "/dashboard" || item.href === "/admin"
                     ? pathname === item.href
@@ -166,6 +190,22 @@ export function AppShell({ children, user, mode }: AppShellProps) {
             <div className="flex flex-col gap-1">
               {links.map((item) => {
                 const Icon = item.icon;
+                const disabled =
+                  mode === "user" &&
+                  item.href === "/dashboard/new" &&
+                  !claimsEnabled;
+                if (disabled) {
+                  return (
+                    <span
+                      key={item.href}
+                      aria-disabled="true"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground/60 cursor-not-allowed select-none"
+                    >
+                      <Lock className="h-4 w-4" />
+                      {item.label} (Closed)
+                    </span>
+                  );
+                }
                 const active =
                   item.href === "/dashboard" || item.href === "/admin"
                     ? pathname === item.href

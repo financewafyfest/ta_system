@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  FilePlus2,
   FileSpreadsheet,
   Image as ImageIcon,
   IndianRupee,
@@ -34,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -60,6 +62,7 @@ import { KpiCards } from "@/components/kpi-cards";
 import { PaymentBadge, VerificationBadge } from "@/components/status-badges";
 import { ReceiptLightbox } from "@/components/receipt-lightbox";
 import {
+  toggleClaimsEnabledAction,
   updatePayAmountAction,
   updatePaymentAction,
   verifyClaimAction,
@@ -87,6 +90,8 @@ interface AdminClaimsViewProps {
   pageSize: number;
   activeTab: AdminTab;
   searchQuery: string;
+  claimsEnabled: boolean;
+  settingsSchemaMissing?: boolean;
   loadError?: string;
 }
 
@@ -111,10 +116,16 @@ export function AdminClaimsView({
   pageSize,
   activeTab,
   searchQuery,
+  claimsEnabled,
+  settingsSchemaMissing = false,
   loadError,
 }: AdminClaimsViewProps) {
   const router = useRouter();
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  const [toggleBusy, startToggleTransition] = React.useTransition();
+  const [addingClaimsOn, setOptimisticAddingClaimsOn] =
+    React.useOptimistic(claimsEnabled);
 
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [selectedRow, setSelectedRow] = React.useState<AdminQueueRow | null>(
@@ -131,6 +142,25 @@ export function AdminClaimsView({
     React.useState<PaymentMedium>("UPI");
   const [transactionRef, setTransactionRef] = React.useState("");
   const [actionBusy, setActionBusy] = React.useState(false);
+
+  function handleToggleAddingClaims() {
+    const nextValue = !addingClaimsOn;
+    startToggleTransition(async () => {
+      setOptimisticAddingClaimsOn(nextValue);
+      const result = await toggleClaimsEnabledAction(nextValue);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        result.success ??
+          (nextValue
+            ? "New claim submissions are now ON."
+            : "New claim submissions are now OFF.")
+      );
+      router.refresh();
+    });
+  }
 
   function buildUrl(nextTab: AdminTab, nextPage: number, nextQuery: string) {
     const params = new URLSearchParams();
@@ -352,7 +382,48 @@ export function AdminClaimsView({
             QRs, and settle claims.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            title={
+              settingsSchemaMissing
+                ? "Run updated supabase/schema.sql in Supabase SQL Editor to persist this control"
+                : addingClaimsOn
+                  ? "New claim submissions are enabled"
+                  : "New claim submissions are disabled"
+            }
+            className={`inline-flex items-center gap-2.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              addingClaimsOn
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                : "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-300"
+            }`}
+          >
+            <Label
+              htmlFor="claims-control-switch"
+              className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+            >
+              {toggleBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : addingClaimsOn ? (
+                <FilePlus2 className="h-3.5 w-3.5" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" />
+              )}
+              <span>Add Claims</span>
+            </Label>
+            <Switch
+              id="claims-control-switch"
+              checked={addingClaimsOn}
+              disabled={toggleBusy}
+              onCheckedChange={() => handleToggleAddingClaims()}
+              aria-label="Toggle new claim submissions"
+            />
+            <Badge
+              variant={addingClaimsOn ? "emerald" : "rose"}
+              className="text-[10px] px-1.5 py-0"
+            >
+              {addingClaimsOn ? "ON" : "OFF"}
+            </Badge>
+          </div>
           <Button
             variant="outline"
             size="sm"

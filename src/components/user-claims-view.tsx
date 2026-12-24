@@ -50,6 +50,7 @@ interface UserClaimsViewProps {
   page: number;
   pageSize: number;
   isApproved: boolean;
+  claimsEnabled?: boolean;
 }
 
 export function UserClaimsView({
@@ -59,6 +60,7 @@ export function UserClaimsView({
   page,
   pageSize,
   isApproved,
+  claimsEnabled = true,
 }: UserClaimsViewProps) {
   const router = useRouter();
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -131,7 +133,15 @@ export function UserClaimsView({
             claims.
           </p>
         </div>
-        {isApproved ? (
+        {!claimsEnabled ? (
+          <Button
+            disabled
+            title="New claim submissions are currently closed by an administrator"
+          >
+            <Lock className="h-4 w-4" />
+            Claims Closed
+          </Button>
+        ) : isApproved ? (
           <Button asChild>
             <Link href="/dashboard/new">
               <FilePlus2 className="h-4 w-4" />
@@ -165,9 +175,11 @@ export function UserClaimsView({
               </div>
               <p className="text-sm font-medium">No TA claims submitted yet</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                {isApproved
-                  ? "Click 'New TA Claim' to record a travel journey and attach compressed receipts."
-                  : "Once an administrator approves your profile, you can start filing TA claims here."}
+                {!claimsEnabled
+                  ? "New Travel Allowance claim submissions are currently closed by an administrator."
+                  : isApproved
+                    ? "Click 'New TA Claim' to record a travel journey and attach compressed receipts."
+                    : "Once an administrator approves your profile, you can start filing TA claims here."}
               </p>
             </div>
           ) : (

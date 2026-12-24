@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getClaimsControlState } from "@/lib/app-settings";
 import { logServerError } from "@/lib/utils";
 import { AdminClaimsView, type AdminTab } from "@/components/admin-claims-view";
 import type { AdminQueueRow, KpiSummary } from "@/types/database";
@@ -84,9 +85,10 @@ export default async function AdminQueuePage({
     }
   }
 
-  const [kpiResult, claimsResult] = await Promise.all([
+  const [kpiResult, claimsResult, claimsControl] = await Promise.all([
     kpiPromise,
     claimsQuery.order("travel_date", { ascending: false }).range(from, to),
+    getClaimsControlState(supabase),
   ]);
 
   if (claimsResult.error) {
@@ -116,6 +118,8 @@ export default async function AdminQueuePage({
       pageSize={PAGE_SIZE}
       activeTab={tab}
       searchQuery={queryText}
+      claimsEnabled={claimsControl.claimsEnabled}
+      settingsSchemaMissing={claimsControl.schemaMissing}
       loadError={claimsResult.error ? "Failed to load claims queue." : undefined}
     />
   );

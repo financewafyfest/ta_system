@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getClaimsControlState } from "@/lib/app-settings";
 import { UserClaimsView } from "@/components/user-claims-view";
 import type { KpiSummary, UserClaimRow } from "@/types/database";
 
@@ -36,23 +37,25 @@ export default async function DashboardPage({
     redirect("/login");
   }
 
-  const [kpiResult, claimsResult, approvalResult] = await Promise.all([
-    supabase.rpc("get_user_ta_kpis"),
-    supabase
-      .from("ta_applications")
-      .select(
-        "id, travel_date, purpose, from_location, to_location, distance_km, mode, total_amount, pay_amount, verification_status, payment_status, payment_medium, admin_remark",
-        { count: "exact" }
-      )
-      .eq("user_id", user.id)
-      .order("travel_date", { ascending: false })
-      .range(from, to),
-    supabase
-      .from("profiles")
-      .select("is_approved")
-      .eq("id", user.id)
-      .maybeSingle(),
-  ]);
+  const [kpiResult, claimsResult, approvalResult, claimsControl] =
+    await Promise.all([
+      supabase.rpc("get_user_ta_kpis"),
+      supabase
+        .from("ta_applications")
+        .select(
+          "id, travel_date, purpose, from_location, to_location, distance_km, mode, total_amount, pay_amount, verification_status, payment_status, payment_medium, admin_remark",
+          { count: "exact" }
+        )
+        .eq("user_id", user.id)
+        .order("travel_date", { ascending: false })
+        .range(from, to),
+      supabase
+        .from("profiles")
+        .select("is_approved")
+        .eq("id", user.id)
+        .maybeSingle(),
+      getClaimsControlState(supabase),
+    ]);
 
   const rawKpi = Array.isArray(kpiResult.data)
     ? (kpiResult.data[0] as KpiSummary | undefined)
@@ -66,6 +69,7 @@ export default async function DashboardPage({
       page={page}
       pageSize={PAGE_SIZE}
       isApproved={Boolean(approvalResult.data?.is_approved)}
+      claimsEnabled={claimsControl.claimsEnabled}
     />
   );
 }

@@ -222,3 +222,40 @@ export async function updateUserRoleAction(
   revalidatePath("/admin/users");
   return { success: `User role updated to ${role}.` };
 }
+
+export async function toggleClaimsEnabledAction(
+  enabled: boolean
+): Promise<AdminActionResult> {
+  const { supabase, user, error: authError } = await requireAdmin();
+  if (authError || !user) return { error: authError ?? "Unauthorized." };
+
+  const { error } = await supabase.from("app_settings").upsert(
+    {
+      id: true,
+      claims_enabled: enabled,
+      updated_at: new Date().toISOString(),
+      updated_by: user.id,
+    },
+    { onConflict: "id" }
+  );
+
+  if (error) {
+    logServerError("toggleClaimsEnabledAction", error);
+    if (error.code === "42P01" || error.code === "PGRST205") {
+      return {
+        error:
+          "Database table app_settings is missing. Please run the updated supabase/schema.sql in your Supabase SQL Editor.",
+      };
+    }
+    return { error: "Failed to update new-claim submission setting." };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/new");
+  return {
+    success: enabled
+      ? "New claim submissions are now ON."
+      : "New claim submissions are now OFF.",
+  };
+}

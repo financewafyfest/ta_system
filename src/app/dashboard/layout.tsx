@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { AlertTriangle, LogOut } from "lucide-react";
+import { AlertTriangle, Lock, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getClaimsControlState } from "@/lib/app-settings";
 import { AppShell } from "@/components/app-shell";
 import { CompleteProfileForm } from "@/components/complete-profile-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,11 +23,15 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("cic_no, name, role, is_approved")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile, error: profileError }, claimsControl] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("cic_no, name, role, is_approved")
+        .eq("id", user.id)
+        .maybeSingle(),
+      getClaimsControlState(supabase),
+    ]);
 
   if (profileError) {
     return (
@@ -81,7 +86,24 @@ export default async function DashboardLayout({
   };
 
   return (
-    <AppShell user={shellUser} mode="user">
+    <AppShell
+      user={shellUser}
+      mode="user"
+      claimsEnabled={claimsControl.claimsEnabled}
+    >
+      {!claimsControl.claimsEnabled && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-800 dark:text-rose-300">
+          <Lock className="h-5 w-5 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">New Claim Submissions Closed</p>
+            <p className="text-xs opacity-90 mt-0.5">
+              An administrator has turned off new Travel Allowance claim
+              submissions. You can still view, edit, or delete your existing
+              unverified claims.
+            </p>
+          </div>
+        </div>
+      )}
       {!shellUser.is_approved && (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />

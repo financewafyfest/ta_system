@@ -55,6 +55,18 @@ CREATE TABLE IF NOT EXISTS public.ta_applications (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- C. Portal Settings (Single-row global feature flags)
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id = true),
+  claims_enabled boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+
+INSERT INTO public.app_settings (id, claims_enabled)
+VALUES (true, true)
+ON CONFLICT (id) DO NOTHING;
+
 -- Idempotent column upgrades for existing deployments
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS code text;
@@ -118,6 +130,19 @@ AS $$
     FROM public.profiles
     WHERE id = auth.uid()
       AND is_approved = true
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.are_claims_enabled()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT claims_enabled FROM public.app_settings WHERE id = true LIMIT 1),
+    true
   );
 $$;
 
@@ -431,12 +456,38 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
 REVOKE ALL ON public.profiles FROM anon;
 REVOKE ALL ON public.ta_applications FROM anon;
+REVOKE ALL ON public.app_settings FROM anon;
 
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.ta_applications TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.app_settings TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ta_applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+-- App Settings RLS
+DROP POLICY IF EXISTS "app_settings_select_authenticated" ON public.app_settings;
+CREATE POLICY "app_settings_select_authenticated"
+  ON public.app_settings
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "app_settings_insert_admin" ON public.app_settings;
+CREATE POLICY "app_settings_insert_admin"
+  ON public.app_settings
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "app_settings_update_admin" ON public.app_settings;
+CREATE POLICY "app_settings_update_admin"
+  ON public.app_settings
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 -- Profiles RLS
 DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
@@ -479,17 +530,20 @@ CREATE POLICY "ta_insert_approved_own"
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    (
-      auth.uid() = user_id
-      AND public.is_approved_user()
-      AND verification_status = 'pending'
-      AND payment_status = 'unpaid'
-      AND pay_amount IS NULL
-      AND verified_by IS NULL
-      AND verified_at IS NULL
-      AND paid_at IS NULL
+    public.are_claims_enabled()
+    AND (
+      (
+        auth.uid() = user_id
+        AND public.is_approved_user()
+        AND verification_status = 'pending'
+        AND payment_status = 'unpaid'
+        AND pay_amount IS NULL
+        AND verified_by IS NULL
+        AND verified_at IS NULL
+        AND paid_at IS NULL
+      )
+      OR public.is_admin()
     )
-    OR public.is_admin()
   );
 
 DROP POLICY IF EXISTS "ta_update_own_unlocked_or_admin" ON public.ta_applications;
